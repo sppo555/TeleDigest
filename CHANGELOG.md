@@ -4,6 +4,38 @@
 
 ---
 
+## v0.3.0 — 訊息抓取核心 + Tag 偵測 + 唯讀模式
+
+> 📅 2025-02-10
+
+### 訊息抓取器（`src/fetcher.py`）
+
+- **時間窗抓取**：根據時間窗從指定來源讀取訊息
+- **批次抓取**：`fetch_from_whitelist()` 遍歷所有白名單來源
+- **指數退避重試**：失敗自動重試，最多 3 次，延遲倍增
+- **API 限流保護**：來源間自動延遲 0.5 秒，避免觸發限制
+
+### Tag 偵測
+
+- **Entity 提及偵測**：解析 Telegram MessageEntity 中的 @mention
+- **文字搜尋偵測**：備用方案，直接搜尋 `@username` 字串
+- **關鍵字偵測**：支援 `config.yaml` 中自訂的 tag 關鍵字（如 `@all`）
+- **Tag 分類**：區分 `mention`（提及）與 `keyword`（關鍵字）
+
+### 唯讀模式強制執行
+
+- **方法攔截**：禁止呼叫 `send_message`、`edit_message`、`delete_messages` 等寫入方法
+- **ReadOnlyViolationError**：違規時拋出專用例外
+- **系統訊息過濾**：自動跳過 `MessageService` 類型訊息
+
+### 訊息解析
+
+- **發送者辨識**：提取 first_name + last_name 或頻道名稱
+- **來源類型判斷**：透過 PeerChannel / PeerChat / PeerUser 自動分類
+- **完整欄位提取**：message_id、content、sender、timestamp、tag 狀態
+
+---
+
 ## v0.2.0 — Telegram 連線 + 頻道列表工具
 
 > 📅 2025-02-10
