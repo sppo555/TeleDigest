@@ -4,6 +4,28 @@
 
 ---
 
+## v0.7.0 — 歷史查詢 + 安全強化
+
+> 📅 2025-02-10
+
+### 歷史查詢工具（`tools/query_history.py`）
+
+- **按來源查詢**：`--source <ID>` 查詢特定頻道/群組/私訊的歷史訊息
+- **按發送者查詢**：`--sender "名稱"` 模糊搜尋發送者
+- **按時間範圍查詢**：`--from YYYY-MM-DD --to YYYY-MM-DD`
+- **組合查詢**：可同時指定來源 + 時間範圍
+- **Tag 篩選**：`--tagged-only` 只顯示有 tag 的訊息
+- **格式化輸出**：按來源分組、emoji 標籤、tag 標記
+
+### 安全強化模組（`src/security.py`）
+
+- **速率限制器**：`RateLimiter` 控制 API 呼叫頻率，避免觸發 Telegram 限制
+- **白名單強制執行器**：`WhitelistEnforcer` 攔截非白名單來源存取
+- **憑證安全檢查**：`CredentialChecker` 檢查 .env 檔案權限、session 目錄權限、預設值偵測
+- **資料清理器**：`DataCleaner` 定期清理過期訊息（預設保留 90 天）
+
+---
+
 ## v0.6.0 — 排程自動化 + 完整批次處理流程
 
 > 📅 2025-02-10
