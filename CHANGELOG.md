@@ -4,6 +4,28 @@
 
 ---
 
+## v0.2.0 — Telegram 連線 + 頻道列表工具
+
+> 📅 2025-02-10
+
+### UserBot 連線模組（`src/userbot.py`）
+
+- **Telethon Client**：使用個人帳號連線 Telegram Client API
+- **Session 管理**：Session 檔案存於 `session/` 目錄，避免重複登入
+- **自動登入**：首次需輸入手機驗證碼，後續自動連線
+- **對話列表**：`list_all_dialogs()` 取得所有頻道/群組/私訊
+- **類型辨識**：自動區分 Channel、Megagroup、Chat、User
+
+### 頻道列表工具（`tools/list_channels.py`）
+
+- **一鍵拉取**：`python -m tools.list_channels` 列出帳號所有對話
+- **表格輸出**：按類型分組顯示 ID、名稱、Username、成員數
+- **CSV 匯出**：`--export csv` 匯出為 CSV 檔案
+- **YAML 匯出**：`--export yaml` 產生白名單設定檔，可直接貼入 `config.yaml`
+- **統計摘要**：顯示頻道/群組/私訊數量統計
+
+---
+
 ## v0.1.0 — 專案初始化與基礎架構
 
 > 📅 2025-02-10
