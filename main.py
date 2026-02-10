@@ -53,19 +53,30 @@ class TeleDigest:
         self.db.connect()
         self.db.init_schema()
 
-        # 同步白名單
-        yaml_whitelist = Config.get_whitelist()
-        if yaml_whitelist:
-            self.db.sync_whitelist_from_yaml(yaml_whitelist)
-            log.tag("白名單").info(f"已載入 {len(yaml_whitelist)} 筆白名單來源")
-        else:
-            log.tag("白名單").warning(
-                "config.yaml 中無白名單設定，請先執行: python -m tools.list_channels"
-            )
-
-        # 連線 Telegram
+        # 連線 Telegram（需在白名單解析前完成）
         await self.userbot.connect()
         self.fetcher = MessageFetcher(self.userbot.client)
+
+        # 同步白名單（優先 .env，回退 config.yaml）
+        env_ids = Config.get_whitelist_source_ids()
+        if env_ids:
+            resolved = await self.userbot.resolve_sources(env_ids)
+            if resolved:
+                self.db.sync_whitelist_from_yaml(resolved)
+                log.tag("白名單").info(
+                    f"已從 .env 解析 {len(resolved)} 筆白名單來源"
+                )
+            else:
+                log.tag("白名單").warning("WHITELIST_SOURCE_IDS 中的 ID 全部無法解析")
+        else:
+            yaml_whitelist = Config.get_whitelist()
+            if yaml_whitelist:
+                self.db.sync_whitelist_from_yaml(yaml_whitelist)
+                log.tag("白名單").info(f"已從 config.yaml 載入 {len(yaml_whitelist)} 筆白名單來源")
+            else:
+                log.tag("白名單").warning(
+                    "未設定白名單，請在 .env 設定 WHITELIST_SOURCE_IDS 或編輯 config.yaml"
+                )
 
         # 測試 Bot 連線
         await self.reporter.test_connection()

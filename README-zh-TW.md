@@ -87,7 +87,8 @@ cp .env.example .env
 # 5. 列出所有頻道 ID（取得白名單用）
 python -m tools.list_channels
 
-# 6. 編輯白名單（將需要監控的來源填入 config.yaml）
+# 6. 將需要監控的 ID 填入 .env 的 WHITELIST_SOURCE_IDS
+#    例如：WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891
 
 # 7. 啟動監控
 python main.py
@@ -220,22 +221,71 @@ python -m tools.list_channels --export yaml
 | `TELEGRAM_API_HASH` | 個人帳號 API Hash | `abcdef1234...` |
 | `TELEGRAM_PHONE` | 手機號碼（含國碼） | `+886912345678` |
 | `TELEGRAM_BOT_TOKEN` | Bot Token | `123456:ABC...` |
-| `REPORT_CHANNEL_ID` | 報告頻道 ID | `-1001234567890` |
+| `REPORT_CHANNEL_ID` | 報告目標頻道/群組 ID | `-1001234567890` |
+| `REPORT_THREAD_ID` | Forum 群組的 Topic ID（選填） | `646` |
+| `WHITELIST_SOURCE_IDS` | 白名單來源 ID（逗號分隔） | `-100123,-100456,789` |
 | `MONITOR_USERNAME` | 你的 username（不含 @） | `your_username` |
 | `TIMEZONE` | 時區 | `Asia/Taipei` |
 | `LOG_LEVEL` | 日誌等級 | `INFO` |
 
-### config.yaml
+### 報告目標設定範例
+
+```bash
+# 📌 範例一：發送到「一般頻道」或「一般群組」（沒有開啟 Topic）
+#    只需填 REPORT_CHANNEL_ID
+REPORT_CHANNEL_ID=-1001234567890
+
+# 📌 範例二：發送到「Group Topic（論壇群組）」的指定 Topic
+#    需同時填 REPORT_CHANNEL_ID 和 REPORT_THREAD_ID
+#    用 python -m tools.list_topics --all 查看所有 Topic ID
+REPORT_CHANNEL_ID=-1001234567890
+REPORT_THREAD_ID=646
+```
+
+### 白名單設定
+
+**推薦方式：在 `.env` 設定**（不會被 Git 追蹤）：
+
+```bash
+# 用 python -m tools.list_channels 取得所有 ID
+# 啟動時自動解析名稱、類型、Forum 狀態
+WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891,123456789
+```
+
+**備用方式：在 `config.yaml` 設定**（會被 Git 追蹤，注意脫敏）：
+
+```yaml
+whitelist:
+  # 📢 頻道
+  - source_type: channel
+    source_id: -1001234567890
+    source_name: "My-Channel"
+
+  # 👥 一般群組
+  - source_type: group
+    source_id: -1001234567891
+    source_name: "My-Group"
+
+  # 👥 論壇群組 / Group Topic
+  - source_type: group
+    source_id: -1001234567892
+    source_name: "My-Forum-Group"
+    is_forum: true
+
+  # 💬 私訊
+  - source_type: user
+    source_id: 123456789
+    source_name: "John"
+```
+
+> 💡 優先順序：`.env WHITELIST_SOURCE_IDS` > `config.yaml whitelist`
+
+### config.yaml（其他設定）
 
 ```yaml
 tag_keywords:
   - "@all"
   - "@everyone"
-
-whitelist:
-  - source_type: group
-    source_id: -1001234567890
-    source_name: "Backend 開發討論"
 
 noise_filter:
   min_message_length: 5
@@ -274,6 +324,10 @@ python main.py --once
 python -m tools.list_channels
 python -m tools.list_channels --export csv
 python -m tools.list_channels --export yaml
+
+# 列出 Forum 群組的所有 Topic ID
+python -m tools.list_topics --all
+python -m tools.list_topics -1001234567890
 
 # 查詢歷史訊息
 python -m tools.query_history --source -1001234567890
@@ -321,6 +375,7 @@ TeleDigest/
 │   └── security.py         # 安全強化模組
 ├── tools/
 │   ├── list_channels.py    # 頻道列表工具
+│   ├── list_topics.py      # Forum Topic 列表工具
 │   └── query_history.py    # 歷史查詢工具
 ├── tests/                  # 測試套件
 ├── config.yaml             # 白名單與過濾設定

@@ -89,7 +89,8 @@ cp .env.example .env
 # 5. List all channel IDs (for whitelist setup)
 python -m tools.list_channels
 
-# 6. Edit whitelist in config.yaml
+# 6. Copy the IDs you want to monitor into .env WHITELIST_SOURCE_IDS
+#    e.g. WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891
 
 # 7. Start monitoring
 python main.py
@@ -220,22 +221,69 @@ python -m tools.list_channels --export yaml
 | `TELEGRAM_API_HASH` | Personal API Hash | `abcdef1234...` |
 | `TELEGRAM_PHONE` | Phone (with country code) | `+886912345678` |
 | `TELEGRAM_BOT_TOKEN` | Bot Token | `123456:ABC...` |
-| `REPORT_CHANNEL_ID` | Report channel ID | `-1001234567890` |
+| `REPORT_CHANNEL_ID` | Report target channel/group ID | `-1001234567890` |
+| `REPORT_THREAD_ID` | Topic ID for forum groups (optional) | `646` |
+| `WHITELIST_SOURCE_IDS` | Whitelist source IDs (comma-separated) | `-100123,-100456,789` |
 | `MONITOR_USERNAME` | Your username (no @) | `your_username` |
 | `TIMEZONE` | Timezone | `Asia/Taipei` |
 | `LOG_LEVEL` | Log level | `INFO` |
 
-### config.yaml
+### Report Target Examples
+
+```bash
+# Example 1: Send to a regular channel/group (no Topics)
+REPORT_CHANNEL_ID=-1001234567890
+
+# Example 2: Send to a specific Topic in a forum group
+# Use: python -m tools.list_topics --all  to find Topic IDs
+REPORT_CHANNEL_ID=-1001234567890
+REPORT_THREAD_ID=646
+```
+
+### Whitelist Configuration
+
+**Recommended: Set in `.env`** (not tracked by Git):
+
+```bash
+# Get IDs: python -m tools.list_channels
+# Auto-resolves name, type, and forum status on startup
+WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891,123456789
+```
+
+**Alternative: Set in `config.yaml`** (tracked by Git, sanitize before committing):
+
+```yaml
+whitelist:
+  # Channel
+  - source_type: channel
+    source_id: -1001234567890
+    source_name: "My-Channel"
+
+  # Regular group
+  - source_type: group
+    source_id: -1001234567891
+    source_name: "My-Group"
+
+  # Forum group (Group Topic)
+  - source_type: group
+    source_id: -1001234567892
+    source_name: "My-Forum-Group"
+    is_forum: true
+
+  # DM
+  - source_type: user
+    source_id: 123456789
+    source_name: "John"
+```
+
+> 💡 Priority: `.env WHITELIST_SOURCE_IDS` > `config.yaml whitelist`
+
+### config.yaml (Other Settings)
 
 ```yaml
 tag_keywords:
   - "@all"
   - "@everyone"
-
-whitelist:
-  - source_type: group
-    source_id: -1001234567890
-    source_name: "Backend Dev Discussion"
 
 noise_filter:
   min_message_length: 5
@@ -274,6 +322,10 @@ python main.py --once
 python -m tools.list_channels
 python -m tools.list_channels --export csv
 python -m tools.list_channels --export yaml
+
+# List all Topics in forum groups
+python -m tools.list_topics --all
+python -m tools.list_topics -1001234567890
 
 # Query historical messages
 python -m tools.query_history --source -1001234567890
@@ -320,6 +372,7 @@ TeleDigest/
 │   └── security.py         # Security module
 ├── tools/
 │   ├── list_channels.py    # Channel listing tool
+│   ├── list_topics.py      # Forum topic listing tool
 │   └── query_history.py    # History query tool
 ├── tests/                  # Test suite
 ├── config.yaml             # Whitelist & filter settings

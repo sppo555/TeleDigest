@@ -4,6 +4,58 @@
 
 ---
 
+## v1.0.3 — 白名單從 .env 讀取 + 文件強化
+
+> 📅 2025-02-10
+
+### 白名單改從 .env 讀取
+
+- **WHITELIST_SOURCE_IDS**：新增環境變數，逗號分隔來源 ID，避免敏感資訊被 Git 追蹤
+- **自動解析**：啟動時透過 Telegram API 自動解析每個 ID 的名稱、類型、Forum 狀態
+- **優先順序**：`.env WHITELIST_SOURCE_IDS` > `config.yaml whitelist`
+- **config.py**：新增 `get_whitelist_source_ids()` 解析方法
+- **userbot.py**：新增 `resolve_sources()` 自動解析來源資訊
+- **main.py**：白名單初始化流程重構，支援 .env 優先
+
+### .env.example 改善
+
+- **報告目標**：兩個清楚的範例（一般頻道 vs Group Topic）
+- **REPORT_THREAD_ID**：詳細說明何時需要、如何取得
+- **WHITELIST_SOURCE_IDS**：完整使用說明
+
+### config.yaml 改善
+
+- **移除真實資料**：白名單區段全部改為脫敏範例
+- **list_channels 輸出範例**：完整的工具輸出範例，幫助理解 ID 格式
+- **四種白名單類型範例**：channel / group / group topic / user
+- **兩步驟教學**：第一步取得 ID → 第二步設定白名單
+
+### README 同步更新
+
+- **README.md**：英文版同步更新設定說明、.env 變數表、config.yaml 範例
+- **README-zh-TW.md**：中文版同步更新
+
+---
+
+## v1.0.2 — Bug 修正 + Group Topic 支援
+
+> 📅 2025-02-10
+
+### Bug 修正
+
+- **--once 時間窗修正**：手動模式改用「現在」作為 window_end，確保能抓到最近的訊息
+- **timedelta import 修正**：補上 `main.py` 遺漏的 `timedelta` import
+
+### Group Topic 支援
+
+- **bot_reporter**：發送報告時支援 `message_thread_id`，可發送到指定 Topic
+- **REPORT_THREAD_ID**：新增環境變數，指定 Forum 群組的 Topic ID
+- **Forum 偵測**：`userbot.py` 自動偵測群組是否為 Forum（Topic 群組）
+- **list_channels**：顯示 `[Topic]` 標記，方便辨識 Forum 群組
+- **list_topics**：新增工具，列出 Forum 群組中所有 Topic 的 ID 與名稱
+
+---
+
 ## v1.0.1 — README 文件 + TG API 教學
 
 > 📅 2025-02-10

@@ -98,6 +98,38 @@ class UserBot:
         )
         return result
 
+    async def resolve_sources(self, source_ids: list[int]) -> list[dict]:
+        """將 source ID 列表解析為完整的白名單資訊
+
+        透過 Telegram API 取得每個 ID 的名稱、類型和 forum 狀態。
+        用於支援 .env WHITELIST_SOURCE_IDS 的自動解析。
+
+        Args:
+            source_ids: 來源 ID 列表
+
+        Returns:
+            list[dict]: 完整白名單，每項包含 source_id, source_type, source_name, is_forum
+        """
+        resolved = []
+        for sid in source_ids:
+            try:
+                entity = await self.client.get_entity(sid)
+                stype = self._get_entity_type(entity)
+                sname = getattr(entity, "title", None) or getattr(entity, "first_name", "") or str(sid)
+                is_forum = bool(getattr(entity, "forum", False))
+                resolved.append({
+                    "source_id": sid,
+                    "source_type": stype,
+                    "source_name": sname,
+                    "is_forum": is_forum,
+                    "notes": f"auto-resolved from .env",
+                })
+                forum_tag = " [Topic]" if is_forum else ""
+                log.tag("白名單").info(f"已解析：{sname}{forum_tag} ({stype}:{sid})")
+            except Exception as e:
+                log.tag("白名單").warning(f"無法解析 ID {sid}：{e}")
+        return resolved
+
     @staticmethod
     def _get_entity_type(entity) -> str:
         """判斷對話類型"""

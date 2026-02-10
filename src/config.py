@@ -34,6 +34,9 @@ class Config:
     TIMEZONE: str = os.getenv("TIMEZONE", "Asia/Taipei")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
 
+    # === 白名單（從 .env 讀取，避免 config.yaml 被 commit） ===
+    WHITELIST_SOURCE_IDS: str = os.getenv("WHITELIST_SOURCE_IDS", "")
+
     # === 路徑 ===
     DATA_DIR: Path = BASE_DIR / "data"
     LOG_DIR: Path = BASE_DIR / "logs"
@@ -68,8 +71,35 @@ class Config:
         return cfg.get("tag_keywords", [])
 
     @classmethod
+    def get_whitelist_source_ids(cls) -> list[int]:
+        """從 .env 的 WHITELIST_SOURCE_IDS 解析來源 ID 列表
+
+        格式：逗號分隔的整數，例如 -1001234567890,-1001234567891,123456789
+        """
+        raw = cls.WHITELIST_SOURCE_IDS.strip()
+        if not raw:
+            return []
+        ids = []
+        for part in raw.split(","):
+            part = part.strip()
+            if part:
+                try:
+                    ids.append(int(part))
+                except ValueError:
+                    pass
+        return ids
+
+    @classmethod
     def get_whitelist(cls) -> list[dict]:
-        """取得白名單來源列表"""
+        """取得白名單來源列表
+
+        優先順序：.env WHITELIST_SOURCE_IDS > config.yaml whitelist
+        若 .env 有設定，回傳含 source_id 的基礎列表（name/type 由 userbot 補齊）
+        若 .env 無設定，回退到 config.yaml
+        """
+        env_ids = cls.get_whitelist_source_ids()
+        if env_ids:
+            return [{"source_id": sid} for sid in env_ids]
         cfg = cls.load_yaml()
         return cfg.get("whitelist", []) or []
 
