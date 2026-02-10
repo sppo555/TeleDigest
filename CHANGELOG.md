@@ -4,6 +4,29 @@
 
 ---
 
+## v1.0.1 — README 文件 + TG API 教學
+
+> 📅 2025-02-10
+
+### 文件
+
+- **README.md**：英文版完整文件，含功能介紹、架構、快速開始、設定說明
+- **README-zh-TW.md**：繁體中文版完整文件
+
+### Telegram API 憑證取得教學
+
+- **API ID / API Hash**：圖文步驟教學（my.telegram.org）
+- **Bot Token**：@BotFather 建立流程
+- **Channel ID 取得**：四種方法（工具 / @userinfobot / Web / @raw_data_bot）
+
+### 一鍵列出所有頻道 ID
+
+- 說明 `python -m tools.list_channels` 用法
+- 完整輸出範例（按類型分組：頻道/群組/私訊）
+- CSV 與 YAML 匯出說明
+
+---
+
 ## v1.0.0 — Docker 容器化 + 測試 + 完整版發布
 
 > 📅 2025-02-10
