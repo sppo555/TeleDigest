@@ -1,0 +1,38 @@
+# TeleDigest 白名單與監控設定
+# ==============================
+
+# 監控的 tag 關鍵字（除了 @username 之外的觸發詞）
+tag_keywords:
+  - "@all"
+  - "@everyone"
+  # - "緊急"
+  # - "urgent"
+
+# 白名單來源（啟動後可透過工具自動匯入）
+# source_type: channel / group / user
+whitelist:
+  # - source_type: group
+  #   source_id: -1001234567890
+  #   source_name: "Backend 開發討論"
+  #   notes: "後端開發群組"
+
+  # - source_type: channel
+  #   source_id: -1001234567891
+  #   source_name: "系統通知"
+  #   notes: "系統告警頻道"
+
+  # - source_type: user
+  #   source_id: 123456789
+  #   source_name: "周八"
+  #   notes: "同事私訊"
+
+# 雜訊過濾設定
+noise_filter:
+  min_message_length: 5        # 最短訊息字數
+  filter_emoji_only: true      # 過濾純表情訊息
+  filter_system_messages: true # 過濾系統通知
+
+# 資料保留設定
+data_retention:
+  max_days: 90                 # 原始訊息保留天數
+  cleanup_interval_hours: 24   # 清理間隔（小時）

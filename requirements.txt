@@ -1,0 +1,18 @@
+# TeleDigest - Telegram Monitor
+# v0.1.0
+
+# Telegram Client API
+Telethon==1.36.0
+
+# Telegram Bot API
+python-telegram-bot==21.6
+
+# Scheduler
+APScheduler==3.10.4
+
+# Configuration
+python-dotenv==1.0.1
+PyYAML==6.0.2
+
+# Database
+aiosqlite==0.20.0
