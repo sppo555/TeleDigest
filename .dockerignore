@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+data/
+logs/
+session/
+*.session
+*.session-journal
+__pycache__
+*.pyc
+*.md
+!requirements.txt
+.venv
+venv
+.idea
+.vscode
