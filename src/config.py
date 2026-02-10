@@ -25,6 +25,9 @@ class Config:
     # === Telegram Bot API ===
     BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
     REPORT_CHANNEL_ID: int = int(os.getenv("REPORT_CHANNEL_ID", "0"))
+    REPORT_THREAD_ID: int | None = (
+        int(os.getenv("REPORT_THREAD_ID")) if os.getenv("REPORT_THREAD_ID") else None
+    )
 
     # === 監控設定 ===
     MONITOR_USERNAME: str = os.getenv("MONITOR_USERNAME", "")

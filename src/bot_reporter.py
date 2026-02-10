@@ -30,7 +30,9 @@ class BotReporter:
     def __init__(self):
         self._bot = Bot(token=Config.BOT_TOKEN)
         self._channel_id = Config.REPORT_CHANNEL_ID
-        log.tag("初始化").info(f"Bot Reporter 初始化，目標頻道：{self._channel_id}")
+        self._thread_id = Config.REPORT_THREAD_ID
+        thread_info = f", Topic ID：{self._thread_id}" if self._thread_id else ""
+        log.tag("初始化").info(f"Bot Reporter 初始化，目標頻道：{self._channel_id}{thread_info}")
 
     async def send_report(self, report_text: str) -> bool:
         """發送報告到指定頻道
@@ -71,10 +73,13 @@ class BotReporter:
         """帶重試的訊息發送"""
         for attempt in range(1, MAX_RETRIES + 1):
             try:
-                await self._bot.send_message(
-                    chat_id=self._channel_id,
-                    text=text,
-                )
+                kwargs = {
+                    "chat_id": self._channel_id,
+                    "text": text,
+                }
+                if self._thread_id:
+                    kwargs["message_thread_id"] = self._thread_id
+                await self._bot.send_message(**kwargs)
                 return True
 
             except RetryAfter as e:

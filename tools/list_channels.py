@@ -62,8 +62,9 @@ def print_table(dialogs: list[dict]) -> None:
         username = f"@{d['username']}" if d["username"] else "-"
         members = str(d["members_count"]) if d["members_count"] else "-"
         name = d["name"][:28] if len(d["name"]) > 28 else d["name"]
+        forum_tag = " [Topic]" if d.get("is_forum") else ""
 
-        print(f"  {d['id']:<20} {name:<30} {username:<20} {members:<10}")
+        print(f"  {d['id']:<20} {name}{forum_tag:<30} {username:<20} {members:<10}")
 
     # 統計
     channels = [d for d in dialogs if d["type"] == "channel"]

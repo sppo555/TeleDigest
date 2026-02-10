@@ -9,7 +9,7 @@ import asyncio
 import signal
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from src import __version__
 from src.bot_reporter import BotReporter
@@ -174,17 +174,25 @@ class TeleDigest:
         await stop_event.wait()
 
     async def run_once(self) -> None:
-        """立即執行一次批次（手動模式）"""
+        """立即執行一次批次（手動模式）
+
+        手動模式以「現在」為 window_end，往前推 1 小時（白天）或 4 小時（夜間），
+        確保能抓到最近剛發的訊息。
+        """
         from zoneinfo import ZoneInfo
 
         tz = ZoneInfo(Config.TIMEZONE)
         now = datetime.now(tz)
-        window_start, window_end = get_time_window(now)
+        hour = now.hour
+        if 8 <= hour < 20:
+            window_start = now - timedelta(hours=1)
+        else:
+            window_start = now - timedelta(hours=4)
 
         log.tag("手動").info(
-            f"手動執行批次：{window_start.strftime('%H:%M')}-{window_end.strftime('%H:%M')}"
+            f"手動執行批次：{window_start.strftime('%H:%M')}-{now.strftime('%H:%M')}"
         )
-        await self.run_batch(window_start, window_end)
+        await self.run_batch(window_start, now)
 
 
 async def async_main(mode: str) -> None:

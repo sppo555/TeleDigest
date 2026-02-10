@@ -75,6 +75,7 @@ class UserBot:
         result = []
         for dialog in dialogs:
             entity = dialog.entity
+            is_forum = getattr(entity, "forum", False)
             info = {
                 "id": dialog.id,
                 "name": dialog.name or "(未命名)",
@@ -82,6 +83,7 @@ class UserBot:
                 "username": getattr(entity, "username", None) or "",
                 "members_count": getattr(entity, "participants_count", None) or 0,
                 "unread_count": dialog.unread_count,
+                "is_forum": bool(is_forum),
             }
             result.append(info)
 
