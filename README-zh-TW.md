@@ -66,33 +66,86 @@
 - Telegram 個人帳號（用於讀取訊息）
 - Telegram Bot 帳號（用於發送報告）
 
-### 安裝步驟
+### Step 0：安裝
 
 ```bash
-# 1. 複製專案
 git clone https://github.com/your-username/TeleDigest.git
 cd TeleDigest
-
-# 2. 建立虛擬環境
 python3 -m venv .venv
 source .venv/bin/activate
-
-# 3. 安裝依賴
 pip install -r requirements.txt
+```
 
-# 4. 設定環境變數
+### Step 1：建立 `.env`
+
+```bash
 cp .env.example .env
-# 編輯 .env 填入你的 API 憑證（見下方教學）
+```
 
-# 5. 列出所有頻道 ID（取得白名單用）
+編輯 `.env`，填入以下 **必填** 項目：
+
+| 變數 | 從哪裡取得 | 說明 |
+|------|-----------|------|
+| `TELEGRAM_API_ID` | [my.telegram.org](https://my.telegram.org) | 個人帳號 API ID |
+| `TELEGRAM_API_HASH` | [my.telegram.org](https://my.telegram.org) | 個人帳號 API Hash |
+| `TELEGRAM_PHONE` | 你的手機號 | 含國碼，如 `+86912345678` |
+| `TELEGRAM_BOT_TOKEN` | [@BotFather](https://t.me/BotFather) | 建一個 Bot 拿 Token |
+| `REPORT_CHANNEL_ID` | Step 2 取得 | 報告要發到哪個頻道/群組 |
+| `MONITOR_USERNAME` | 你的 TG username | 不含 `@`，用於偵測被 tag |
+
+> 詳細取得教學見下方「🔑 Telegram API 憑證取得教學」
+
+### Step 2：取得頻道/群組 ID
+
+```bash
 python -m tools.list_channels
+```
 
-# 6. 將需要監控的 ID 填入 .env 的 WHITELIST_SOURCE_IDS
-#    例如：WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891
+第一次執行會要求**登入 Telegram**（輸入驗證碼），之後列出你所有的頻道、群組、私訊和對應 ID。
 
-# 7. 啟動監控
+### Step 3：填白名單 + 報告目標
+
+拿到 ID 後，回去編輯 `.env`：
+
+```bash
+# 把你想監控的頻道/群組 ID 用逗號隔開填入
+WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891,123456789
+
+# 報告發送到哪裡（從 list_channels 的輸出中選一個）
+REPORT_CHANNEL_ID=-1001234567890
+```
+
+**如果報告目標是 Group Topic（論壇群組）**，需要多填一個 Topic ID：
+
+```bash
+# 先查有哪些 Topic
+python -m tools.list_topics --all
+
+# 然後填入
+REPORT_CHANNEL_ID=-1001234567890
+REPORT_THREAD_ID=646
+```
+
+### Step 4：啟動
+
+```bash
+# 手動跑一次（測試用）
+python main.py --once
+
+# 排程模式（白天每小時、夜間每 3 小時自動執行）
 python main.py
 ```
+
+### 總結：你只需要動 `.env` 這一個檔案
+
+| 你要做的事 | 填什麼 |
+|-----------|--------|
+| 登入 Telegram | `API_ID` + `API_HASH` + `PHONE` |
+| 建 Bot 發報告 | `BOT_TOKEN` + `REPORT_CHANNEL_ID` |
+| 選擇監控來源 | `WHITELIST_SOURCE_IDS`（逗號分隔 ID） |
+| Tag 偵測 | `MONITOR_USERNAME` |
+
+`config.yaml` 不需要改，除非你想調整 tag 關鍵字或雜訊過濾參數。
 
 ---
 

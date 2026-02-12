@@ -68,33 +68,86 @@ Whitelisted Channels / Groups / DMs
 - A personal Telegram account (for reading messages)
 - A Telegram Bot account (for sending reports)
 
-### Installation
+### Step 0: Install
 
 ```bash
-# 1. Clone the project
 git clone https://github.com/your-username/TeleDigest.git
 cd TeleDigest
-
-# 2. Create virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# 3. Install dependencies
 pip install -r requirements.txt
+```
 
-# 4. Configure environment
+### Step 1: Create `.env`
+
+```bash
 cp .env.example .env
-# Edit .env with your API credentials (see guide below)
+```
 
-# 5. List all channel IDs (for whitelist setup)
+Edit `.env` and fill in the **required** fields:
+
+| Variable | Where to get it | Description |
+|----------|----------------|-------------|
+| `TELEGRAM_API_ID` | [my.telegram.org](https://my.telegram.org) | Personal API ID |
+| `TELEGRAM_API_HASH` | [my.telegram.org](https://my.telegram.org) | Personal API Hash |
+| `TELEGRAM_PHONE` | Your phone number | With country code, e.g. `+86912345678` |
+| `TELEGRAM_BOT_TOKEN` | [@BotFather](https://t.me/BotFather) | Create a Bot and get the token |
+| `REPORT_CHANNEL_ID` | Get from Step 2 | Where to send reports |
+| `MONITOR_USERNAME` | Your TG username | Without `@`, used for tag detection |
+
+> See "🔑 Telegram API Credentials Guide" below for detailed instructions.
+
+### Step 2: Get Channel/Group IDs
+
+```bash
 python -m tools.list_channels
+```
 
-# 6. Copy the IDs you want to monitor into .env WHITELIST_SOURCE_IDS
-#    e.g. WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891
+On first run, you'll need to **log in to Telegram** (enter verification code). It will then list all your channels, groups, DMs and their IDs.
 
-# 7. Start monitoring
+### Step 3: Set Whitelist + Report Target
+
+After getting the IDs, go back and edit `.env`:
+
+```bash
+# Comma-separated IDs of channels/groups you want to monitor
+WHITELIST_SOURCE_IDS=-1001234567890,-1001234567891,123456789
+
+# Where to send reports (pick one ID from list_channels output)
+REPORT_CHANNEL_ID=-1001234567890
+```
+
+**If your report target is a Group Topic (forum group)**, also set a Topic ID:
+
+```bash
+# Find available Topic IDs
+python -m tools.list_topics --all
+
+# Then set both
+REPORT_CHANNEL_ID=-1001234567890
+REPORT_THREAD_ID=646
+```
+
+### Step 4: Run
+
+```bash
+# Manual one-time run (for testing)
+python main.py --once
+
+# Scheduled mode (hourly during day, every 3h at night)
 python main.py
 ```
+
+### Summary: You only need to edit `.env`
+
+| What you need to do | What to fill |
+|---------------------|-------------|
+| Log in to Telegram | `API_ID` + `API_HASH` + `PHONE` |
+| Set up Bot reporting | `BOT_TOKEN` + `REPORT_CHANNEL_ID` |
+| Choose sources to monitor | `WHITELIST_SOURCE_IDS` (comma-separated IDs) |
+| Tag detection | `MONITOR_USERNAME` |
+
+`config.yaml` doesn't need changes unless you want to customize tag keywords or noise filter settings.
 
 ---
 
