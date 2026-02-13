@@ -27,10 +27,13 @@
 | Feature | Description |
 |---------|-------------|
 | 🔒 **Read-Only Mode** | Personal account only reads — never performs any write operations |
-| 📋 **Whitelist** | Only processes whitelisted channels/groups/DMs |
-| 🏷️ **Tag Detection** | Detects @mentions and custom keywords |
+| 📋 **Whitelist** | Only processes whitelisted channels/groups/DMs, or monitor all chats |
+| 🏷️ **Tag Detection** | Detects @mentions, custom keywords, and replies |
+| ↩️ **Reply Detection** | Auto-captures when someone replies to your messages |
+| 🎯 **Mode Selection** | Choose mention / reply / keyword / all — freely combinable |
+| 🌐 **Source Selection** | whitelist (default) or all (every chat in your account) |
 | ⏰ **Smart Scheduling** | Daytime: every hour / Nighttime: every 4 hours |
-| 📊 **Formatted Reports** | Messages grouped by source with statistics |
+| 📊 **Formatted Reports** | Messages grouped by source with tag type labels (📌/🔔/↩️) |
 | 🤖 **Auto Bot Send** | Reports auto-sent to a designated Telegram channel |
 | 🗄️ **History Query** | Query by source, sender, or time range |
 | 🐳 **Docker Deploy** | One-click containerized deployment |
@@ -146,6 +149,8 @@ python main.py
 | Set up Bot reporting | `BOT_TOKEN` + `REPORT_CHANNEL_ID` |
 | Choose sources to monitor | `WHITELIST_SOURCE_IDS` (comma-separated IDs) |
 | Tag detection | `MONITOR_USERNAME` |
+| Monitor mode | `MONITOR_MODE` (default: mention,reply,keyword) |
+| Source scope | `FETCH_SOURCE` (default: whitelist) |
 
 `config.yaml` doesn't need changes unless you want to customize tag keywords or noise filter settings.
 
@@ -278,6 +283,8 @@ python -m tools.list_channels --export yaml
 | `REPORT_THREAD_ID` | Topic ID for forum groups (optional) | `646` |
 | `WHITELIST_SOURCE_IDS` | Whitelist source IDs (comma-separated) | `-100123,-100456,789` |
 | `MONITOR_USERNAME` | Your username (no @) | `your_username` |
+| `MONITOR_MODE` | Monitor mode (combinable, comma-separated) | `mention,reply,keyword` |
+| `FETCH_SOURCE` | Source scope: whitelist or all | `whitelist` |
 | `TIMEZONE` | Timezone | `Asia/Taipei` |
 | `LOG_LEVEL` | Log level | `INFO` |
 
@@ -330,6 +337,30 @@ whitelist:
 ```
 
 > 💡 Priority: `.env WHITELIST_SOURCE_IDS` > `config.yaml whitelist`
+
+### Monitor Mode Configuration
+
+```bash
+# Mode selection (combinable, comma-separated)
+# mention  = someone @mentions you
+# reply    = someone replies to your message
+# keyword  = @all / @everyone keywords
+# all      = all messages (no filter)
+MONITOR_MODE=mention,reply,keyword
+
+# Source scope
+# whitelist = only fetch from whitelist sources (default)
+# all       = fetch from all chats
+FETCH_SOURCE=whitelist
+```
+
+| Combination | Effect |
+|-------------|--------|
+| `mention,reply,keyword` + `whitelist` | Default: @mentions, replies, keywords from whitelist |
+| `mention,reply` + `whitelist` | Only @mentions and replies, ignore @all |
+| `all` + `whitelist` | All messages from whitelist sources |
+| `mention,reply` + `all` | @mentions or replies from all chats |
+| `all` + `all` | All messages from all chats (highest volume) |
 
 ### config.yaml (Other Settings)
 

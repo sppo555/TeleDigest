@@ -25,10 +25,13 @@
 | 功能 | 說明 |
 |------|------|
 | 🔒 **唯讀模式** | 個人帳號僅讀取，絕不執行任何寫入操作 |
-| 📋 **白名單管理** | 僅處理白名單內的頻道/群組/私訊 |
-| 🏷️ **Tag 偵測** | 偵測 @mention 與自訂關鍵字 |
+| 📋 **白名單管理** | 僅處理白名單內的頻道/群組/私訊，或選擇監控所有聊天 |
+| 🏷️ **Tag 偵測** | 偵測 @mention、自訂關鍵字、回覆偵測 |
+| ↩️ **回覆偵測** | 有人回覆你的訊息時自動納入報告 |
+| 🎯 **模式選擇** | 可選 mention / reply / keyword / all，自由組合 |
+| 🌐 **來源選擇** | whitelist（僅白名單）或 all（所有聊天視窗） |
 | ⏰ **智能排程** | 白天每小時 / 夜間每 4 小時自動執行 |
-| 📊 **格式化報告** | 按來源分組，清晰呈現訊息狀態 |
+| 📊 **格式化報告** | 按來源分組，顯示 tag 類型標籤（📌/🔔/↩️） |
 | 🤖 **Bot 自動發送** | 報告自動發送至指定 Telegram 頻道 |
 | 🗄️ **歷史查詢** | 支援按來源/發送者/時間範圍查詢 |
 | 🐳 **Docker 部署** | 一鍵容器化部署 |
@@ -144,6 +147,8 @@ python main.py
 | 建 Bot 發報告 | `BOT_TOKEN` + `REPORT_CHANNEL_ID` |
 | 選擇監控來源 | `WHITELIST_SOURCE_IDS`（逗號分隔 ID） |
 | Tag 偵測 | `MONITOR_USERNAME` |
+| 監控模式 | `MONITOR_MODE`（預設 mention,reply,keyword） |
+| 來源範圍 | `FETCH_SOURCE`（預設 whitelist） |
 
 `config.yaml` 不需要改，除非你想調整 tag 關鍵字或雜訊過濾參數。
 
@@ -278,6 +283,8 @@ python -m tools.list_channels --export yaml
 | `REPORT_THREAD_ID` | Forum 群組的 Topic ID（選填） | `646` |
 | `WHITELIST_SOURCE_IDS` | 白名單來源 ID（逗號分隔） | `-100123,-100456,789` |
 | `MONITOR_USERNAME` | 你的 username（不含 @） | `your_username` |
+| `MONITOR_MODE` | 監控模式（可組合，逗號分隔） | `mention,reply,keyword` |
+| `FETCH_SOURCE` | 來源範圍：whitelist 或 all | `whitelist` |
 | `TIMEZONE` | 時區 | `Asia/Taipei` |
 | `LOG_LEVEL` | 日誌等級 | `INFO` |
 
@@ -332,6 +339,30 @@ whitelist:
 ```
 
 > 💡 優先順序：`.env WHITELIST_SOURCE_IDS` > `config.yaml whitelist`
+
+### 監控模式設定
+
+```bash
+# 模式選擇（可組合，逗號分隔）
+# mention  = 有人 @你
+# reply    = 有人回覆你的訊息
+# keyword  = @all / @everyone 等關鍵字
+# all      = 所有訊息（不過濾）
+MONITOR_MODE=mention,reply,keyword
+
+# 來源範圍
+# whitelist = 只從白名單來源抓取（預設）
+# all       = 從所有聊天視窗抓取
+FETCH_SOURCE=whitelist
+```
+
+| 組合範例 | 效果 |
+|---------|------|
+| `mention,reply,keyword` + `whitelist` | 預設行為：白名單來源中被 @、被回覆、關鍵字 |
+| `mention,reply` + `whitelist` | 只抓被 @和被回覆，忽略 @all |
+| `all` + `whitelist` | 白名單來源的所有訊息 |
+| `mention,reply` + `all` | 所有聊天中被 @或被回覆 |
+| `all` + `all` | 所有聊天的所有訊息（資料量最大） |
 
 ### config.yaml（其他設定）
 
