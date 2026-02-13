@@ -4,6 +4,10 @@
 # 建議：白名單改在 .env 用 WHITELIST_SOURCE_IDS 設定（不會被 Git 追蹤）
 #    本檔 whitelist 區段僅作為備用 / 範例參考
 #
+# 其他 .env 設定項（詳見 .env.example）：
+#   MONITOR_MODE=mention,reply,keyword   ← 監控模式（可組合：mention/reply/keyword/all）
+#   FETCH_SOURCE=whitelist               ← 來源範圍（whitelist 或 all）
+#
 # ==============================
 
 # 監控的 tag 關鍵字（除了 @username 之外的觸發詞）
