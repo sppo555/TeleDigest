@@ -2,7 +2,7 @@
 
 職責：
 - 根據時間窗從白名單來源抓取訊息
-- Tag 偵測（@username、關鍵字）
+- Tag 偵測（@username、關鍵字、回覆偵測）
 - 唯讀模式強制執行
 - 指數退避重試機制
 """
@@ -56,10 +56,18 @@ class MessageFetcher:
         self._client = client
         self._monitor_username = Config.MONITOR_USERNAME.lower().lstrip("@")
         self._tag_keywords = [kw.lower() for kw in Config.get_tag_keywords()]
+        self._my_user_id: int | None = None
         log.tag("初始化").info(
             f"監控 username: @{self._monitor_username}, "
             f"tag 關鍵字: {self._tag_keywords}"
         )
+
+    async def _ensure_my_user_id(self) -> int:
+        """懶載入當前登入帳號的 user_id"""
+        if self._my_user_id is None:
+            me = await self._client.get_me()
+            self._my_user_id = me.id
+        return self._my_user_id
 
     async def fetch_messages_from_source(
         self,
@@ -110,7 +118,7 @@ class MessageFetcher:
                     if not msg.message:
                         continue
 
-                    parsed = self._parse_message(msg, source_id, source_name)
+                    parsed = await self._parse_message(msg, source_id, source_name)
                     if parsed:
                         messages.append(parsed)
 
@@ -193,7 +201,7 @@ class MessageFetcher:
         )
         return result
 
-    def _parse_message(
+    async def _parse_message(
         self, msg: Message, source_id: int, source_name: str
     ) -> dict[str, Any] | None:
         """解析單則訊息"""
@@ -201,8 +209,8 @@ class MessageFetcher:
         sender_id = msg.sender_id
         sender_name = self._get_sender_name(msg)
 
-        # 偵測 tag
-        has_tag, tag_type = self._detect_tag(msg, text)
+        # 偵測 tag（含回覆偵測）
+        has_tag, tag_type = await self._detect_tag(msg, text, source_id)
 
         return {
             "message_id": msg.id,
@@ -217,17 +225,26 @@ class MessageFetcher:
             "tag_type": tag_type,
         }
 
-    def _detect_tag(self, msg: Message, text: str) -> tuple[bool, str | None]:
+    async def _detect_tag(
+        self, msg: Message, text: str, source_id: int
+    ) -> tuple[bool, str | None]:
         """偵測訊息中是否包含 tag
 
         檢測順序：
         1. @username entity 提及
         2. 文字中的 @username
-        3. 預定義關鍵字
+        3. 預定義關鍵字（@all / @everyone）
+        4. 回覆偵測（有人回覆我的訊息）
 
         Returns:
-            (has_tag, tag_type): tag_type 為 'mention' / 'keyword' / None
+            (has_tag, tag_type): tag_type 為 'mention' / 'keyword' / 'reply' / None
         """
+        my_user_id = await self._ensure_my_user_id()
+
+        # 跳過自己發的訊息（不自觸發）
+        if msg.sender_id == my_user_id:
+            return False, None
+
         # 1. 檢查 Telegram entity 中的 mention
         if msg.entities:
             for entity in msg.entities:
@@ -238,7 +255,8 @@ class MessageFetcher:
                         return True, "mention"
                 elif isinstance(entity, MessageEntityMentionName):
                     # 無 username 的用戶提及（透過 user_id）
-                    pass  # 需要比對 user_id，暫不處理
+                    if entity.user_id == my_user_id:
+                        return True, "mention"
 
         # 2. 文字中搜尋 @username（備用）
         text_lower = text.lower()
@@ -249,6 +267,17 @@ class MessageFetcher:
         for keyword in self._tag_keywords:
             if keyword in text_lower:
                 return True, "keyword"
+
+        # 4. 回覆偵測 — 有人回覆我的訊息
+        if msg.reply_to and getattr(msg.reply_to, "reply_to_msg_id", None):
+            try:
+                replied_msg = await self._client.get_messages(
+                    source_id, ids=msg.reply_to.reply_to_msg_id
+                )
+                if replied_msg and replied_msg.sender_id == my_user_id:
+                    return True, "reply"
+            except Exception as e:
+                log.tag("回覆偵測").debug(f"無法取得被回覆訊息：{e}")
 
         return False, None
 

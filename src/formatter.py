@@ -114,7 +114,9 @@ class MessageFormatter:
                 ts = self._format_time(msg.get("timestamp", ""))
                 sender = msg.get("sender_name", "未知")
                 content = self._truncate_content(msg.get("content", ""))
-                lines.append(f"🕐 [{ts}] @{sender}")
+                tag_type = msg.get("tag_type", "")
+                tag_label = self._tag_type_label(tag_type)
+                lines.append(f"🕐 [{ts}] @{sender}{tag_label}")
                 lines.append(content)
                 lines.append("")
 
@@ -183,6 +185,16 @@ class MessageFormatter:
         if len(content) <= max_length:
             return content
         return content[:max_length] + "..."
+
+    @staticmethod
+    def _tag_type_label(tag_type: str | None) -> str:
+        """tag 類型標籤"""
+        labels = {
+            "mention": " 📌",
+            "keyword": " 🔔",
+            "reply": " ↩️",
+        }
+        return labels.get(tag_type or "", "")
 
     @staticmethod
     def _source_sort_key(source_key: str) -> tuple[int, str]:
