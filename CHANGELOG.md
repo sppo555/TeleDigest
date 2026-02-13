@@ -4,6 +4,34 @@
 
 ---
 
+## v1.0.5 — 模式選擇 + 來源選擇
+
+> 📅 2025-02-13
+
+### 監控模式選擇（MONITOR_MODE）
+
+- **mention**：有人 @你（預設啟用）
+- **reply**：有人回覆你的訊息（預設啟用）
+- **keyword**：@all / @everyone 等關鍵字（預設啟用）
+- **all**：所有訊息，不過濾
+- **可組合**：逗號分隔，例如 `mention,reply`
+- **預設值**：`mention,reply,keyword`
+
+### 來源範圍選擇（FETCH_SOURCE）
+
+- **whitelist**：只從白名單來源抓取（預設）
+- **all**：從帳號所有聊天視窗抓取
+- **全域抓取**：自動列舉所有對話（頻道/群組/私訊），逐一抓取
+
+### 配置
+
+- **.env.example**：新增 `MONITOR_MODE` 和 `FETCH_SOURCE` 說明
+- **config.py**：新增 `get_monitor_modes()` 和 `is_fetch_all()` 方法
+- **fetcher.py**：`_detect_tag()` 根據啟用模式過濾，新增 `fetch_from_all_dialogs()`
+- **main.py**：`run_batch()` 根據 `FETCH_SOURCE` 選擇抓取策略
+
+---
+
 ## v1.0.4 — 回覆偵測 + Tag 類型標籤
 
 > 📅 2025-02-13

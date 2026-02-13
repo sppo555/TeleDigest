@@ -95,8 +95,8 @@ class TeleDigest:
         """執行一次完整的批次處理流程
 
         流程：
-        1. 取得白名單
-        2. 從白名單來源抓取時間窗內的訊息
+        1. 取得來源（白名單或所有對話）
+        2. 從來源抓取時間窗內的訊息
         3. 雜訊過濾
         4. 儲存到資料庫
         5. 格式化報告
@@ -108,18 +108,26 @@ class TeleDigest:
         )
 
         try:
-            # 1. 取得白名單
-            whitelist = self.db.get_whitelist(active_only=True)
-            if not whitelist:
-                log.tag("批次").warning("白名單為空，跳過本次批次")
-                self.db.complete_batch_run(batch_id, 0, 0)
-                return
-
-            # 2. 抓取訊息
+            # 1. 取得來源並抓取訊息
             self.noise_filter.reset_dedup()
-            messages_by_source = await self.fetcher.fetch_from_whitelist(
-                whitelist, window_start, window_end
-            )
+
+            if Config.is_fetch_all():
+                # FETCH_SOURCE=all：從所有聊天視窗抓取
+                log.tag("批次").info("來源模式：所有聊天視窗")
+                messages_by_source = await self.fetcher.fetch_from_all_dialogs(
+                    window_start, window_end
+                )
+                whitelist = []  # 全域模式無白名單統計
+            else:
+                # FETCH_SOURCE=whitelist：從白名單來源抓取
+                whitelist = self.db.get_whitelist(active_only=True)
+                if not whitelist:
+                    log.tag("批次").warning("白名單為空，跳過本次批次")
+                    self.db.complete_batch_run(batch_id, 0, 0)
+                    return
+                messages_by_source = await self.fetcher.fetch_from_sources(
+                    whitelist, window_start, window_end
+                )
 
             # 3. 雜訊過濾
             filtered_by_source: dict[str, list] = {}

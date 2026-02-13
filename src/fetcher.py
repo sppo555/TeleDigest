@@ -1,8 +1,10 @@
-"""訊息抓取模組 — 從白名單來源讀取訊息
+"""訊息抓取模組 — 從白名單或所有來源讀取訊息
 
 職責：
-- 根據時間窗從白名單來源抓取訊息
+- 根據時間窗從白名單或所有來源抓取訊息
 - Tag 偵測（@username、關鍵字、回覆偵測）
+- 模式選擇（mention / reply / keyword / all）
+- 來源選擇（whitelist / all）
 - 唯讀模式強制執行
 - 指數退避重試機制
 """
@@ -14,6 +16,8 @@ from typing import Any
 
 from telethon import TelegramClient
 from telethon.tl.types import (
+    Channel,
+    Chat,
     Message,
     MessageEntityMention,
     MessageEntityMentionName,
@@ -21,6 +25,7 @@ from telethon.tl.types import (
     PeerChannel,
     PeerChat,
     PeerUser,
+    User,
 )
 
 from src.config import Config
@@ -57,9 +62,13 @@ class MessageFetcher:
         self._monitor_username = Config.MONITOR_USERNAME.lower().lstrip("@")
         self._tag_keywords = [kw.lower() for kw in Config.get_tag_keywords()]
         self._my_user_id: int | None = None
+        self._monitor_modes = Config.get_monitor_modes()
+        self._is_mode_all = "all" in self._monitor_modes
         log.tag("初始化").info(
             f"監控 username: @{self._monitor_username}, "
-            f"tag 關鍵字: {self._tag_keywords}"
+            f"tag 關鍵字: {self._tag_keywords}, "
+            f"模式: {','.join(sorted(self._monitor_modes))}, "
+            f"來源: {'all' if Config.is_fetch_all() else 'whitelist'}"
         )
 
     async def _ensure_my_user_id(self) -> int:
@@ -142,31 +151,32 @@ class MessageFetcher:
 
         return messages
 
-    async def fetch_from_whitelist(
+    async def fetch_from_sources(
         self,
-        whitelist: list[dict],
+        sources: list[dict],
         window_start: datetime,
         window_end: datetime,
     ) -> dict[str, list[dict[str, Any]]]:
-        """從所有白名單來源抓取訊息
+        """從指定來源列表抓取訊息
 
         Args:
-            whitelist: 白名單列表 [{source_type, source_id, source_name}]
+            sources: 來源列表 [{source_type, source_id, source_name}]
             window_start: 時間窗開始
             window_end: 時間窗結束
 
         Returns:
-            dict: {source_key: [messages]} 只包含有 tag 的來源
+            dict: {source_key: [messages]}
+                  mode=all 時回傳所有訊息，否則只回傳有 tag 的
         """
         log.tag("批次抓取").info(
-            f"開始批次抓取：{len(whitelist)} 個來源, "
+            f"開始批次抓取：{len(sources)} 個來源, "
             f"時間窗：{window_start.strftime('%H:%M')}-{window_end.strftime('%H:%M')}"
         )
 
         result: dict[str, list[dict]] = {}
-        sources_with_tags = 0
+        sources_with_msgs = 0
 
-        for source in whitelist:
+        for source in sources:
             source_id = source["source_id"]
             source_name = source.get("source_name", str(source_id))
             source_type = source.get("source_type", "unknown")
@@ -179,14 +189,19 @@ class MessageFetcher:
                     window_end=window_end,
                 )
 
-                # 只保留有 tag 的來源
-                tagged_messages = [m for m in messages if m["has_tag"]]
-                if tagged_messages:
+                if self._is_mode_all:
+                    # all 模式：保留所有訊息
+                    kept = messages
+                else:
+                    # 篩選模式：只保留有 tag 的訊息
+                    kept = [m for m in messages if m["has_tag"]]
+
+                if kept:
                     key = f"{source_type}:{source_id}"
-                    result[key] = tagged_messages
-                    sources_with_tags += 1
+                    result[key] = kept
+                    sources_with_msgs += 1
                     log.tag("Tag檢測").info(
-                        f"來源 {source_name} 有 {len(tagged_messages)} 則含 tag 訊息"
+                        f"來源 {source_name} 有 {len(kept)} 則符合條件訊息"
                     )
 
                 # 避免觸發 API 限流
@@ -197,9 +212,43 @@ class MessageFetcher:
                 continue
 
         log.tag("批次抓取").info(
-            f"批次抓取完成：{sources_with_tags}/{len(whitelist)} 個來源有 tag"
+            f"批次抓取完成：{sources_with_msgs}/{len(sources)} 個來源有訊息"
         )
         return result
+
+    async def fetch_from_all_dialogs(
+        self,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """從帳號所有對話抓取訊息（FETCH_SOURCE=all）
+
+        透過 client.iter_dialogs() 取得所有對話，逐一抓取。
+
+        Returns:
+            dict: {source_key: [messages]}
+        """
+        log.tag("全域抓取").info("正在取得所有對話列表...")
+        dialogs = await self._client.get_dialogs()
+        sources = []
+        for dialog in dialogs:
+            entity = dialog.entity
+            if isinstance(entity, Channel):
+                stype = "group" if (entity.megagroup or entity.gigagroup) else "channel"
+            elif isinstance(entity, Chat):
+                stype = "group"
+            elif isinstance(entity, User):
+                stype = "user"
+            else:
+                stype = "unknown"
+            sources.append({
+                "source_id": dialog.id,
+                "source_name": dialog.name or "(未命名)",
+                "source_type": stype,
+            })
+
+        log.tag("全域抓取").info(f"共 {len(sources)} 個對話，開始抓取...")
+        return await self.fetch_from_sources(sources, window_start, window_end)
 
     async def _parse_message(
         self, msg: Message, source_id: int, source_name: str
@@ -228,56 +277,65 @@ class MessageFetcher:
     async def _detect_tag(
         self, msg: Message, text: str, source_id: int
     ) -> tuple[bool, str | None]:
-        """偵測訊息中是否包含 tag
+        """偵測訊息中是否包含 tag（根據 MONITOR_MODE 過濾）
 
-        檢測順序：
-        1. @username entity 提及
-        2. 文字中的 @username
-        3. 預定義關鍵字（@all / @everyone）
-        4. 回覆偵測（有人回覆我的訊息）
+        檢測順序（僅執行已啟用的模式）：
+        1. mention — @username entity 提及 / 文字搜尋
+        2. keyword — 預定義關鍵字（@all / @everyone）
+        3. reply   — 有人回覆我的訊息
+
+        若 mode=all，直接回傳 True（不過濾）。
 
         Returns:
             (has_tag, tag_type): tag_type 為 'mention' / 'keyword' / 'reply' / None
         """
+        # all 模式：所有訊息都算
+        if self._is_mode_all:
+            return True, None
+
         my_user_id = await self._ensure_my_user_id()
 
         # 跳過自己發的訊息（不自觸發）
         if msg.sender_id == my_user_id:
             return False, None
 
-        # 1. 檢查 Telegram entity 中的 mention
-        if msg.entities:
-            for entity in msg.entities:
-                if isinstance(entity, MessageEntityMention):
-                    # @username 形式
-                    mention = text[entity.offset:entity.offset + entity.length]
-                    if mention.lower().lstrip("@") == self._monitor_username:
-                        return True, "mention"
-                elif isinstance(entity, MessageEntityMentionName):
-                    # 無 username 的用戶提及（透過 user_id）
-                    if entity.user_id == my_user_id:
-                        return True, "mention"
+        modes = self._monitor_modes
 
-        # 2. 文字中搜尋 @username（備用）
-        text_lower = text.lower()
-        if f"@{self._monitor_username}" in text_lower:
-            return True, "mention"
+        # 1. mention 模式
+        if "mention" in modes:
+            if msg.entities:
+                for entity in msg.entities:
+                    if isinstance(entity, MessageEntityMention):
+                        mention = text[entity.offset:entity.offset + entity.length]
+                        if mention.lower().lstrip("@") == self._monitor_username:
+                            return True, "mention"
+                    elif isinstance(entity, MessageEntityMentionName):
+                        if entity.user_id == my_user_id:
+                            return True, "mention"
 
-        # 3. 關鍵字檢測
-        for keyword in self._tag_keywords:
-            if keyword in text_lower:
-                return True, "keyword"
+            text_lower = text.lower()
+            if f"@{self._monitor_username}" in text_lower:
+                return True, "mention"
+        else:
+            text_lower = text.lower()
 
-        # 4. 回覆偵測 — 有人回覆我的訊息
-        if msg.reply_to and getattr(msg.reply_to, "reply_to_msg_id", None):
-            try:
-                replied_msg = await self._client.get_messages(
-                    source_id, ids=msg.reply_to.reply_to_msg_id
-                )
-                if replied_msg and replied_msg.sender_id == my_user_id:
-                    return True, "reply"
-            except Exception as e:
-                log.tag("回覆偵測").debug(f"無法取得被回覆訊息：{e}")
+        # 2. keyword 模式
+        if "keyword" in modes:
+            for keyword in self._tag_keywords:
+                if keyword in text_lower:
+                    return True, "keyword"
+
+        # 3. reply 模式
+        if "reply" in modes:
+            if msg.reply_to and getattr(msg.reply_to, "reply_to_msg_id", None):
+                try:
+                    replied_msg = await self._client.get_messages(
+                        source_id, ids=msg.reply_to.reply_to_msg_id
+                    )
+                    if replied_msg and replied_msg.sender_id == my_user_id:
+                        return True, "reply"
+                except Exception as e:
+                    log.tag("回覆偵測").debug(f"無法取得被回覆訊息：{e}")
 
         return False, None
 

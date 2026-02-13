@@ -31,6 +31,8 @@ class Config:
 
     # === 監控設定 ===
     MONITOR_USERNAME: str = os.getenv("MONITOR_USERNAME", "")
+    MONITOR_MODE: str = os.getenv("MONITOR_MODE", "mention,reply,keyword")
+    FETCH_SOURCE: str = os.getenv("FETCH_SOURCE", "whitelist")
     TIMEZONE: str = os.getenv("TIMEZONE", "Asia/Taipei")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
 
@@ -102,6 +104,26 @@ class Config:
             return [{"source_id": sid} for sid in env_ids]
         cfg = cls.load_yaml()
         return cfg.get("whitelist", []) or []
+
+    @classmethod
+    def get_monitor_modes(cls) -> set[str]:
+        """解析 MONITOR_MODE 為模式集合
+
+        可用值：mention, reply, keyword, all
+        範例："mention,reply" → {"mention", "reply"}
+        範例："all" → {"all"}
+        """
+        raw = cls.MONITOR_MODE.strip().lower()
+        if not raw:
+            return {"mention", "reply", "keyword"}
+        modes = {m.strip() for m in raw.split(",") if m.strip()}
+        valid = {"mention", "reply", "keyword", "all"}
+        return modes & valid or {"mention", "reply", "keyword"}
+
+    @classmethod
+    def is_fetch_all(cls) -> bool:
+        """是否從所有聊天視窗抓取（而非僅白名單）"""
+        return cls.FETCH_SOURCE.strip().lower() == "all"
 
     @classmethod
     def get_noise_filter(cls) -> dict:
